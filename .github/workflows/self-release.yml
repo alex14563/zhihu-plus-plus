@@ -76,7 +76,7 @@ jobs:
             extra=""
             if [ "$attempt" != "1" ]; then extra="--no-configuration-cache"; fi
             echo "===== Gradle build attempt $attempt $extra ====="
-            if ./gradlew assembleFullRelease --max-workers=2 $extra; then
+            if ./gradlew assembleFullRelease assembleLiteRelease --max-workers=2 $extra; then
               echo "Build succeeded on attempt $attempt"
               exit 0
             fi
@@ -86,9 +86,11 @@ jobs:
           echo "All attempts failed"
           exit 1
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: self-full-release
-          path: app/build/outputs/apk/full/release/app-full-release.apk
+          name: self-release
+          path: |
+            app/build/outputs/apk/full/release/app-full-release.apk
+            app/build/outputs/apk/lite/release/app-lite-release.apk
           if-no-files-found: error
