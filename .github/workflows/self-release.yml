@@ -71,20 +71,29 @@ jobs:
           keyStorePassword: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           keyPassword: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          # Plugin Portal 偶发 404 时直接重试即可；重试时禁用配置缓存，避免把失败配置带进下一次
-          for attempt in 1 2 3; do
-            extra=""
-            if [ "$attempt" != "1" ]; then extra="--no-configuration-cache"; fi
-            echo "===== Gradle build attempt $attempt $extra ====="
-            if ./gradlew assembleFullRelease assembleLiteRelease --max-workers=2 $extra; then
-              echo "Build succeeded on attempt $attempt"
-              exit 0
+          # 项目约束：Full 与 Lite 必须在独立的 Gradle 调用中构建，故分两次跑。
+          # Plugin Portal 偶发 404 时重试即可；重试时禁用配置缓存，避免把失败配置带进下一次。
+          failed=0
+          for variant in Full Lite; do
+            ok=0
+            for attempt in 1 2 3; do
+              extra=""
+              if [ "$attempt" != "1" ]; then extra="--no-configuration-cache"; fi
+              echo "===== assemble${variant}Release attempt $attempt $extra ====="
+              if ./gradlew "assemble${variant}Release" --max-workers=2 $extra; then
+                ok=1
+                break
+              fi
+              echo "Attempt $attempt failed; retrying in 15s..."
+              sleep 15
+            done
+            if [ "$ok" != "1" ]; then
+              echo "assemble${variant}Release failed after retries"
+              failed=1
+              break
             fi
-            echo "Attempt $attempt failed; retrying in 15s..."
-            sleep 15
           done
-          echo "All attempts failed"
-          exit 1
+          exit $failed
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
